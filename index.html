@@ -26,7 +26,8 @@
             transition: width 0.2s;
         }
         #hpText { font-size: 16px; margin-bottom: 10px; }
-        #scoreText { font-size: 20px; margin-bottom: 15px; color: #f4d35e; }
+        #scoreText { font-size: 20px; margin-bottom: 5px; color: #f4d35e; }
+        #relicText { font-size: 18px; margin-bottom: 15px; color: #b8c0ff; }
         #clickBtn {
             width: 180px; height: 180px; border-radius: 50%;
             background: radial-gradient(circle, #e94560, #b83b5e);
@@ -51,6 +52,12 @@
             border: none; border-radius: 5px; color: white; cursor: pointer;
         }
         .upgrade button:disabled { background: #555; cursor: not-allowed; }
+        #prestigeBtn {
+            margin-top: 20px; padding: 12px 25px; background: #7209b7;
+            border: none; border-radius: 8px; color: white; font-size: 16px;
+            cursor: pointer;
+        }
+        #prestigeBtn:disabled { background: #444; cursor: not-allowed; }
     </style>
 </head>
 <body>
@@ -64,6 +71,7 @@
     <div id="hpBar"><div id="hpFill"></div></div>
     <div id="hpText">HP: 10 / 10</div>
     <div id="scoreText">Очки: 0</div>
+    <div id="relicText">Реликвии: 0 (бонус: +0%)</div>
 
     <button id="clickBtn">КЛИК</button>
 
@@ -89,6 +97,8 @@
         </div>
     </div>
 
+    <button id="prestigeBtn" disabled>Престиж (нужен 10 ур.)</button>
+
     <script>
         if (window.vkBridge) vkBridge.send('VKWebAppInit');
 
@@ -105,7 +115,9 @@
             multiplier: 1,
             multCost: 500,
             score: 0,
-            autoAdvance: false
+            autoAdvance: false,
+            relics: 0,
+            relicBonus: 0
         };
 
         const saved = localStorage.getItem('clickerRPG');
@@ -121,25 +133,25 @@
         let bossTimeLeft = 0;
 
         function loadEnemy() {
-    const level = state.level;
-    const posInCycle = (level - 1) % 10;
-    const isBoss = posInCycle === 9;
+            const level = state.level;
+            const posInCycle = (level - 1) % 10;
+            const isBoss = posInCycle === 9;
 
-    // Смягчённая формула: 10 * 1.15^level
-    let hp = 10 * Math.pow(1.15, level);
+            let hp = 10 * Math.pow(1.15, level);
 
-    if (isBoss) {
-        hp *= 5; // множитель босса
-        state.enemyName = bosses[Math.floor((level - 1) / 10) % bosses.length] + " (БОСС)";
-        startBossTimer();
-    } else {
-        state.enemyName = enemies[posInCycle] + (level > 10 ? ` (ур. ${level})` : "");
-        stopBossTimer();
-    }
+            if (isBoss) {
+                hp *= 5;
+                state.enemyName = bosses[Math.floor((level - 1) / 10) % bosses.length] + " (БОСС)";
+                startBossTimer();
+            } else {
+                state.enemyName = enemies[posInCycle] + (level > 10 ? ` (ур. ${level})` : "");
+                stopBossTimer();
+            }
 
-    state.maxHp = Math.floor(hp);
-    state.hp = state.maxHp;
-}
+            state.maxHp = Math.floor(hp);
+            state.hp = state.maxHp;
+            updateUI();
+        }
 
         function startBossTimer() {
             stopBossTimer();
@@ -149,13 +161,13 @@
                 bossTimeLeft--;
                 document.getElementById('timer').textContent = `⏱ ${bossTimeLeft}с`;
                 if (bossTimeLeft <= 0) {
-    stopBossTimer();
-    state.level = Math.max(1, state.level - 1);
-    state.autoAdvance = false; // отключаем автопереход
-    loadEnemy();
-    updateUI();
-    save();
-}
+                    stopBossTimer();
+                    state.level = Math.max(1, state.level - 1);
+                    state.autoAdvance = false;
+                    loadEnemy();
+                    updateUI();
+                    save();
+                }
             }, 1000);
         }
 
@@ -172,6 +184,7 @@
             const pct = Math.max(0, state.hp / state.maxHp * 100);
             document.getElementById('hpFill').style.width = pct + '%';
             document.getElementById('scoreText').textContent = `Очки: ${Math.floor(state.score)}`;
+            document.getElementById('relicText').textContent = `Реликвии: ${state.relics} (бонус: +${state.relicBonus}%)`;
 
             document.getElementById('clickPower').textContent = state.clickPower;
             document.getElementById('clickCost').textContent = state.clickCost;
@@ -187,6 +200,15 @@
             document.getElementById('autoAdvance').checked = state.autoAdvance;
             document.getElementById('prevBtn').disabled = state.level <= 1;
             document.getElementById('nextBtn').disabled = state.level >= state.maxLevel;
+
+            const prestigeBtn = document.getElementById('prestigeBtn');
+            if (state.level >= 10) {
+                prestigeBtn.disabled = false;
+                prestigeBtn.textContent = `Престиж (+${Math.floor(state.level / 5)} реликвий)`;
+            } else {
+                prestigeBtn.disabled = true;
+                prestigeBtn.textContent = 'Престиж (нужен 10 ур.)';
+            }
         }
 
         function save() {
@@ -194,33 +216,29 @@
         }
 
         function dealDamage(amount) {
-    if (state.hp <= 0) return;
-    state.hp -= amount;
-    if (state.hp <= 0) {
-        // Награда за убийство
-        state.score += Math.floor(state.maxHp * 2);
-        stopBossTimer();
-
-        if (state.autoAdvance) {
-            // Автопереход: сразу на следующий уровень
-            state.level++;
-            if (state.level > state.maxLevel) state.maxLevel = state.level;
-            loadEnemy();
-        } else {
-            // Без автоперехода: враг возрождается на этом же уровне
-            loadEnemy();
+            if (state.hp <= 0) return;
+            state.hp -= amount;
+            if (state.hp <= 0) {
+                state.score += Math.floor(state.maxHp * 2);
+                stopBossTimer();
+                if (state.autoAdvance) {
+                    state.level++;
+                    if (state.level > state.maxLevel) state.maxLevel = state.level;
+                    loadEnemy();
+                } else {
+                    loadEnemy(); // враг возрождается на этом же уровне
+                }
+                updateUI();
+                save();
+            } else {
+                updateUI();
+                save();
+            }
         }
 
-        updateUI();
-        save();
-    } else {
-        updateUI();
-        save();
-    }
-}
-
         document.getElementById('clickBtn').addEventListener('click', () => {
-            dealDamage(state.clickPower * state.multiplier);
+            const bonus = 1 + state.relicBonus / 100;
+            dealDamage(state.clickPower * state.multiplier * bonus);
         });
 
         document.getElementById('buyClick').addEventListener('click', () => {
@@ -267,8 +285,35 @@
             }
         });
 
+        document.getElementById('prestigeBtn').addEventListener('click', () => {
+            if (state.level < 10) return;
+            const gained = Math.floor(state.level / 5);
+            if (!confirm(`Сбросить прогресс и получить ${gained} реликвий?`)) return;
+
+            state.relics += gained;
+            state.relicBonus = state.relics * 10;
+
+            state.level = 1;
+            state.maxLevel = 1;
+            state.score = 0;
+            state.clickPower = 1;
+            state.autoPower = 0;
+            state.clickCost = 10;
+            state.autoCost = 50;
+            state.multiplier = 1;
+            state.multCost = 500;
+            state.autoAdvance = false;
+
+            loadEnemy();
+            updateUI();
+            save();
+        });
+
         setInterval(() => {
-            if (state.autoPower > 0) dealDamage(state.autoPower * state.multiplier);
+            if (state.autoPower > 0) {
+                const bonus = 1 + state.relicBonus / 100;
+                dealDamage(state.autoPower * state.multiplier * bonus);
+            }
         }, 1000);
 
         loadEnemy();
