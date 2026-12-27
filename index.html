@@ -17,13 +17,14 @@
         #enemyName { font-size: 28px; margin: 10px 0; }
         #hpBar {
             width: 300px; height: 20px; background: #333;
-            border-radius: 10px; overflow: hidden; margin-bottom: 20px;
+            border-radius: 10px; overflow: hidden; margin-bottom: 10px;
         }
         #hpFill {
             height: 100%; width: 100%; background: #e94560;
             transition: width 0.2s;
         }
-        #hpText { font-size: 16px; margin-bottom: 20px; }
+        #hpText { font-size: 16px; margin-bottom: 10px; }
+        #scoreText { font-size: 20px; margin-bottom: 15px; color: #f4d35e; }
         #clickBtn {
             width: 180px; height: 180px; border-radius: 50%;
             background: radial-gradient(circle, #e94560, #b83b5e);
@@ -49,6 +50,7 @@
     <div id="enemyName">Слизь</div>
     <div id="hpBar"><div id="hpFill"></div></div>
     <div id="hpText">HP: 10 / 10</div>
+    <div id="scoreText">Очки: 0</div>
 
     <button id="clickBtn">КЛИК</button>
 
@@ -92,59 +94,53 @@
         const saved = localStorage.getItem('clickerRPG');
         if (saved) state = JSON.parse(saved);
 
-        // 3. Враги (названия и HP по уровням)
-        // Враги по уровням (названия)
-const enemies = [
-    "Слизь", "Крыса", "Гоблин", "Скелет", "Орк",
-    "Тролль", "Дракон", "Демон", "Элементаль"
-];
+        // 3. Враги
+        const enemies = [
+            "Слизь", "Крыса", "Гоблин", "Скелет", "Орк",
+            "Тролль", "Дракон", "Демон", "Элементаль"
+        ];
+        const bosses = ["Король слизней", "Крысиный вождь", "Гоблин-шаман", "Костяной лорд"];
 
-// Боссы (каждый 10-й уровень)
-const bosses = ["Король слизней", "Крысиный вождь", "Гоблин-шаман", "Костяной лорд"];
+        // 4. Загрузка врага по уровню
+        function loadEnemy() {
+            const level = state.level;
+            const cycle = Math.floor((level - 1) / 10);
+            const posInCycle = (level - 1) % 10;
+            const growth = 0.1 * (cycle + 1);
 
-function loadEnemy() {
-    const level = state.level;
-    const cycle = Math.floor((level - 1) / 10);
-    const posInCycle = (level - 1) % 10;
-    const growth = 0.1 * (cycle + 1);
+            let baseHp;
+            if (cycle === 0) {
+                baseHp = 10;
+            } else {
+                const prevCycle = cycle - 1;
+                const prevGrowth = 0.1 * (prevCycle + 1);
+                const prevBase = 10 * Math.pow(1 + prevGrowth, 9) * 12;
+                baseHp = prevBase / 10;
+            }
 
-    // База для первого уровня цикла
-    let baseHp;
-    if (cycle === 0) {
-        baseHp = 10;
-    } else {
-        // HP босса предыдущего цикла = base * (1+growthPrev)^9 * 12
-        const prevCycle = cycle - 1;
-        const prevGrowth = 0.1 * (prevCycle + 1);
-        const prevBase = 10 * Math.pow(1 + prevGrowth, 9) * 12;
-        baseHp = prevBase / 10;
-    }
+            if (posInCycle === 9) {
+                let hpBeforeBoss = baseHp;
+                for (let i = 0; i < 9; i++) {
+                    hpBeforeBoss *= (1 + growth);
+                }
+                state.maxHp = Math.floor(hpBeforeBoss * 12);
+                state.enemyName = bosses[cycle % bosses.length] + " (БОСС)";
+            } else {
+                let hp = baseHp;
+                for (let i = 0; i < posInCycle; i++) {
+                    hp *= (1 + growth);
+                }
+                state.maxHp = Math.floor(hp);
+                state.enemyName = enemies[posInCycle] + (cycle > 0 ? ` (цикл ${cycle + 1})` : "");
+            }
 
-    // Позиция внутри цикла: 0..8 — обычные, 9 — босс
-    if (posInCycle === 9) {
-        // Босс: HP = HP предыдущего уровня * 12
-        let hpBeforeBoss = baseHp;
-        for (let i = 0; i < 9; i++) {
-            hpBeforeBoss *= (1 + growth);
+            if (!isFinite(state.maxHp) || state.maxHp <= 0) {
+                state.maxHp = 10;
+            }
+
+            state.hp = state.maxHp;
         }
-        state.maxHp = Math.floor(hpBeforeBoss * 12);
-        state.enemyName = bosses[cycle % bosses.length] + " (БОСС)";
-    } else {
-        let hp = baseHp;
-        for (let i = 0; i < posInCycle; i++) {
-            hp *= (1 + growth);
-        }
-        state.maxHp = Math.floor(hp);
-        state.enemyName = enemies[posInCycle] + (cycle > 0 ? ` (цикл ${cycle + 1})` : "");
-    }
 
-    // Защита от NaN
-    if (!isFinite(state.maxHp) || state.maxHp <= 0) {
-        state.maxHp = 10;
-    }
-
-    state.hp = state.maxHp;
-}
         // 5. UI
         function updateUI() {
             document.getElementById('level').textContent = `Уровень ${state.level}`;
@@ -152,6 +148,8 @@ function loadEnemy() {
             document.getElementById('hpText').textContent = `HP: ${Math.max(0, Math.ceil(state.hp))} / ${state.maxHp}`;
             const pct = Math.max(0, state.hp / state.maxHp * 100);
             document.getElementById('hpFill').style.width = pct + '%';
+
+            document.getElementById('scoreText').textContent = `Очки: ${Math.floor(state.score)}`;
 
             document.getElementById('clickPower').textContent = state.clickPower;
             document.getElementById('clickCost').textContent = state.clickCost;
@@ -173,8 +171,7 @@ function loadEnemy() {
         function dealDamage(amount) {
             state.hp -= amount;
             if (state.hp <= 0) {
-                // Победа: награда и следующий уровень
-                state.score += state.maxHp * 2;
+                state.score += Math.floor(state.maxHp * 2);
                 state.level++;
                 loadEnemy();
             }
