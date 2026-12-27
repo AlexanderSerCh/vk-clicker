@@ -86,6 +86,7 @@
             autoCost: 50,
             multiplier: 1,
             multCost: 500,
+            lastBossHp: 0,
             score: 0
         };
 
@@ -93,23 +94,52 @@
         if (saved) state = JSON.parse(saved);
 
         // 3. Враги (названия и HP по уровням)
-        const enemies = [
-            { name: "Слизь", hp: 10 },
-            { name: "Крыса", hp: 25 },
-            { name: "Гоблин", hp: 60 },
-            { name: "Скелет", hp: 150 },
-            { name: "Орк", hp: 350 },
-            { name: "Тролль", hp: 800 },
-            { name: "Дракон", hp: 2000 }
-        ];
+        c// Враги по уровням (названия)
+const enemies = [
+    "Слизь", "Крыса", "Гоблин", "Скелет", "Орк",
+    "Тролль", "Дракон", "Демон", "Элементаль"
+];
 
-        // 4. Загрузка врага по уровню
-      function loadEnemy() {
-    const cycle = Math.floor((state.level - 1) / enemies.length); // номер цикла (0, 1, 2...)
-    const idx = (state.level - 1) % enemies.length;
-    const e = enemies[idx];
-    state.enemyName = e.name + (cycle > 0 ? ` +${cycle}` : ""); // например, "Слизь +1"
-    state.maxHp = Math.floor(e.hp * Math.pow(2, cycle)); // HP растёт ×2 каждый цикл
+// Боссы (каждый 10-й уровень)
+const bosses = ["Король слизней", "Крысиный вождь", "Гоблин-шаман", "Костяной лорд"];
+
+function loadEnemy() {
+    const level = state.level;
+    const cycle = Math.floor((level - 1) / 10); // 0, 1, 2...
+    const posInCycle = (level - 1) % 10; // 0..9
+
+    // Шаг роста: 10%, 20%, 30%...
+    const growth = 0.1 * (cycle + 1);
+
+    // База для первого уровня цикла
+    let baseHp;
+    if (cycle === 0) {
+        baseHp = 10;
+    } else {
+        // После босса: HP = HP босса / 10
+        // HP босса предыдущего цикла: base * (1+growth)^9 * 12
+        // Но проще хранить в state (см. ниже)
+        baseHp = state.lastBossHp / 10;
+    }
+
+    if (posInCycle === 9) {
+        // Это босс
+        let hpBeforeBoss = baseHp;
+        for (let i = 0; i < 9; i++) {
+            hpBeforeBoss *= (1 + growth);
+        }
+        state.maxHp = Math.floor(hpBeforeBoss * 12);
+        state.enemyName = bosses[cycle % bosses.length] + " (БОСС)";
+        state.lastBossHp = state.maxHp;
+    } else {
+        let hp = baseHp;
+        for (let i = 0; i < posInCycle; i++) {
+            hp *= (1 + growth);
+        }
+        state.maxHp = Math.floor(hp);
+        state.enemyName = enemies[posInCycle] + (cycle > 0 ? ` (цикл ${cycle + 1})` : "");
+    }
+
     state.hp = state.maxHp;
 }
 
