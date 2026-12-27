@@ -207,18 +207,23 @@
         }
 
         function dealDamage(amount) {
-    if (state.hp <= 0) return; // <-- защита от повторного начисления очков
+    if (state.hp <= 0) return;
     state.hp -= amount;
     if (state.hp <= 0) {
+        // Награда за убийство
         state.score += Math.floor(state.maxHp * 2);
         stopBossTimer();
+
         if (state.autoAdvance) {
+            // Автопереход: сразу на следующий уровень
             state.level++;
             if (state.level > state.maxLevel) state.maxLevel = state.level;
             loadEnemy();
         } else {
-            state.hp = 0;
+            // Без автоперехода: враг возрождается на этом же уровне
+            loadEnemy();
         }
+
         updateUI();
         save();
     } else {
