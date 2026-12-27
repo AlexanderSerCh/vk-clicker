@@ -87,6 +87,10 @@
         .skill .row { display: flex; gap: 8px; justify-content: center; }
         .cooldown { margin-top: 5px; font-size: 14px; color: #f4d35e; }
 
+        .companion { background: #0f3460; border: 1px solid #e94560; border-radius: 8px; padding: 10px; margin-bottom: 10px; text-align: center; }
+        .companion button { margin-top: 6px; padding: 8px 14px; background: #e94560; border: none; border-radius: 5px; color: white; cursor: pointer; }
+        .companion button:disabled { background: #555; cursor: not-allowed; }
+
         @media (max-width: 768px) {
             #game { flex-direction: column; align-items: center; }
             #rightPanel { width: 100%; max-width: 500px; }
@@ -127,11 +131,6 @@
                 <button id="buyClick">Улучшить</button>
             </div>
             <div class="upgrade">
-                <div>Автоурон: <span id="autoPower">0</span>/сек</div>
-                <div>Цена: <span id="autoCost">50</span></div>
-                <button id="buyAuto">Купить</button>
-            </div>
-            <div class="upgrade">
                 <div>Множитель: ×<span id="multiplier">1</span></div>
                 <div>Цена: <span id="multCost">500</span></div>
                 <button id="buyMult">Купить</button>
@@ -157,11 +156,6 @@
                 <button id="buyClick2">Улучшить</button>
             </div>
             <div class="upgrade">
-                <div>Автоурон: <span id="autoPower2">0</span>/сек</div>
-                <div>Цена: <span id="autoCost2">50</span></div>
-                <button id="buyAuto2">Купить</button>
-            </div>
-            <div class="upgrade">
                 <div>Множитель: ×<span id="multiplier2">1</span></div>
                 <div>Цена: <span id="multCost2">500</span></div>
                 <button id="buyMult2">Купить</button>
@@ -172,8 +166,25 @@
     <div id="modalShop" class="modal">
         <div class="modal-content">
             <button class="close" data-close="modalShop">×</button>
-            <h2>Магазин</h2>
-            <p>Здесь можно будет покупать артефакты за реликвии (в разработке).</p>
+            <h2>Магазин (Напарники)</h2>
+            <div class="companion" id="comp1">
+                <div><b>Слизь-помощник</b> (ур. <span id="compLvl1">0</span>)</div>
+                <div>Урон: <span id="compDmg1">0</span>/сек</div>
+                <div>Цена: <span id="compCost1">50</span></div>
+                <button class="comp-btn" data-comp="1">Купить / Улучшить</button>
+            </div>
+            <div class="companion" id="comp2">
+                <div><b>Крыса-воин</b> (ур. <span id="compLvl2">0</span>)</div>
+                <div>Урон: <span id="compDmg2">0</span>/сек</div>
+                <div>Цена: <span id="compCost2">250</span></div>
+                <button class="comp-btn" data-comp="2">Купить / Улучшить</button>
+            </div>
+            <div class="companion" id="comp3">
+                <div><b>Гоблин-маг</b> (ур. <span id="compLvl3">0</span>)</div>
+                <div>Урон: <span id="compDmg3">0</span>/сек</div>
+                <div>Цена: <span id="compCost3">1000</span></div>
+                <button class="comp-btn" data-comp="3">Купить / Улучшить</button>
+            </div>
         </div>
     </div>
 
@@ -236,9 +247,7 @@
             maxHp: 10,
             hp: 10,
             clickPower: 1,
-            autoPower: 0,
             clickCost: 10,
-            autoCost: 50,
             multiplier: 1,
             multCost: 500,
             score: 0,
@@ -248,7 +257,12 @@
             skillCooldowns: [0, 0, 0, 0],
             activeSkills: { rage: 0, autoclick: 0, gold: 0, freeze: 0 },
             skillLevels: [1, 1, 1, 1],
-            skillCosts: [100, 150, 200, 250]
+            skillCosts: [100, 150, 200, 250],
+            companions: [
+                { level: 0, baseDmg: 1, cost: 50, costMult: 1.6 },
+                { level: 0, baseDmg: 5, cost: 250, costMult: 1.7 },
+                { level: 0, baseDmg: 25, cost: 1000, costMult: 1.8 }
+            ]
         };
 
         const enemies = [
@@ -362,20 +376,25 @@
             const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
             ['clickPower', 'clickPower2'].forEach(id => setText(id, state.clickPower));
             ['clickCost', 'clickCost2'].forEach(id => setText(id, state.clickCost));
-            ['autoPower', 'autoPower2'].forEach(id => setText(id, state.autoPower));
-            ['autoCost', 'autoCost2'].forEach(id => setText(id, state.autoCost));
             ['multiplier', 'multiplier2'].forEach(id => setText(id, state.multiplier));
             ['multCost', 'multCost2'].forEach(id => setText(id, state.multCost));
 
             ['buyClick', 'buyClick2'].forEach(id => {
                 const el = document.getElementById(id); if (el) el.disabled = state.score < state.clickCost;
             });
-            ['buyAuto', 'buyAuto2'].forEach(id => {
-                const el = document.getElementById(id); if (el) el.disabled = state.score < state.autoCost;
-            });
             ['buyMult', 'buyMult2'].forEach(id => {
                 const el = document.getElementById(id); if (el) el.disabled = state.score < state.multCost;
             });
+
+            // Напарники
+            for (let i = 0; i < 3; i++) {
+                const c = state.companions[i];
+                setText(`compLvl${i + 1}`, c.level);
+                setText(`compDmg${i + 1}`, c.level * c.baseDmg);
+                setText(`compCost${i + 1}`, c.cost);
+                const btn = document.querySelector(`.comp-btn[data-comp="${i + 1}"]`);
+                if (btn) btn.disabled = state.score < c.cost;
+            }
 
             document.getElementById('autoAdvance').checked = state.autoAdvance;
             document.getElementById('prevBtn').disabled = state.level <= 1;
@@ -409,7 +428,6 @@
             if (state.hp <= 0) return;
             state.hp -= amount;
 
-            // Золотая жила: только за ручной клик или автоклик
             if (isClick && state.activeSkills.gold > Date.now()) {
                 const goldBonus = Math.floor(amount * 0.5 * state.skillLevels[2]);
                 state.score += goldBonus;
@@ -457,14 +475,6 @@
                 updateUI(); save();
             }
         }
-        function buyAuto() {
-            if (state.score >= state.autoCost) {
-                state.score -= state.autoCost;
-                state.autoPower += 1;
-                state.autoCost = Math.floor(state.autoCost * 1.7);
-                updateUI(); save();
-            }
-        }
         function buyMult() {
             if (state.score >= state.multCost) {
                 state.score -= state.multCost;
@@ -474,6 +484,15 @@
             }
         }
 
+        function buyCompanion(id) {
+            const c = state.companions[id - 1];
+            if (state.score < c.cost) return;
+            state.score -= c.cost;
+            c.level += 1;
+            c.cost = Math.floor(c.cost * c.costMult);
+            updateUI(); save();
+        }
+
         function doPrestige() {
             if (state.level < 10) return;
             const gained = Math.floor(state.level / 5);
@@ -481,10 +500,11 @@
             state.relics += gained;
             state.relicBonus = state.relics * 10;
             state.level = 1; state.maxLevel = 1; state.score = 0;
-            state.clickPower = 1; state.autoPower = 0;
-            state.clickCost = 10; state.autoCost = 50;
+            state.clickPower = 1;
+            state.clickCost = 10;
             state.multiplier = 1; state.multCost = 500;
             state.autoAdvance = false;
+            state.companions.forEach(c => { c.level = 0; c.cost = c.cost; });
             loadEnemy(); updateUI(); save();
         }
 
@@ -575,11 +595,16 @@
         }, { passive: false });
 
         document.getElementById('buyClick').addEventListener('click', buyClick);
-        document.getElementById('buyAuto').addEventListener('click', buyAuto);
         document.getElementById('buyMult').addEventListener('click', buyMult);
         document.getElementById('buyClick2').addEventListener('click', buyClick);
-        document.getElementById('buyAuto2').addEventListener('click', buyAuto);
         document.getElementById('buyMult2').addEventListener('click', buyMult);
+
+        document.querySelectorAll('.comp-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = parseInt(btn.dataset.comp);
+                buyCompanion(id);
+            });
+        });
 
         document.getElementById('autoAdvance').addEventListener('change', (e) => {
             state.autoAdvance = e.target.checked; save();
@@ -625,20 +650,14 @@
         });
 
         setInterval(() => {
-            if (state.autoPower > 0) {
-                const bonus = 1 + state.relicBonus / 100;
-                dealDamage(state.autoPower * state.multiplier * bonus, false);
+            // Урон от напарников (не клик)
+            let compDamage = 0;
+            state.companions.forEach(c => {
+                compDamage += c.level * c.baseDmg;
+            });
+            if (compDamage > 0) {
+                dealDamage(compDamage * state.multiplier, false);
             }
-            if (state.activeSkills.autoclick > Date.now()) {
-                const lvl = state.skillLevels[1];
-                for (let i = 0; i < lvl; i++) {
-                    dealDamage(getClickDamage(), true);
-                }
-            }
-            updateSkillsUI();
-        }, 1000);
 
-        loadFromVK().then(() => { loadEnemy(); updateUI(); });
-    </script>
-</body>
-</html>
+            // Автоклик навыка (это клик)
+            if (state.activeSkills
