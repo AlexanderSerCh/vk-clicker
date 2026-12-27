@@ -104,13 +104,14 @@
         ];
 
         // 4. Загрузка врага по уровню
-        function loadEnemy() {
-            const idx = (state.level - 1) % enemies.length;
-            const e = enemies[idx];
-            state.enemyName = e.name;
-            state.maxHp = e.hp;
-            state.hp = e.hp;
-        }
+      function loadEnemy() {
+    const cycle = Math.floor((state.level - 1) / enemies.length); // номер цикла (0, 1, 2...)
+    const idx = (state.level - 1) % enemies.length;
+    const e = enemies[idx];
+    state.enemyName = e.name + (cycle > 0 ? ` +${cycle}` : ""); // например, "Слизь +1"
+    state.maxHp = Math.floor(e.hp * Math.pow(2, cycle)); // HP растёт ×2 каждый цикл
+    state.hp = state.maxHp;
+}
 
         // 5. UI
         function updateUI() {
