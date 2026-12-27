@@ -649,7 +649,7 @@
             });
         });
 
-        setInterval(() => {
+                setInterval(() => {
             // Урон от напарников (не клик)
             let compDamage = 0;
             state.companions.forEach(c => {
@@ -658,6 +658,22 @@
             if (compDamage > 0) {
                 dealDamage(compDamage * state.multiplier, false);
             }
+
+            // Автоклик навыка (это клик)
+            if (state.activeSkills.autoclick > Date.now()) {
+                const lvl = state.skillLevels[1];
+                for (let i = 0; i < lvl; i++) {
+                    dealDamage(getClickDamage(), true);
+                }
+            }
+
+            updateSkillsUI();
+        }, 1000);
+
+        loadFromVK().then(() => { loadEnemy(); updateUI(); });
+    </script>
+</body>
+</html>
 
             // Автоклик навыка (это клик)
             if (state.activeSkills
