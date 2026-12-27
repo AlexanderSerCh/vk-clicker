@@ -13,7 +13,9 @@
             align-items: center; justify-content: center;
             min-height: 100vh; user-select: none;
         }
+        #topRow { display: flex; align-items: center; gap: 20px; }
         #level { font-size: 20px; color: #aaa; }
+        #timer { font-size: 22px; color: #f4d35e; }
         #enemyName { font-size: 28px; margin: 10px 0; }
         #hpBar {
             width: 300px; height: 20px; background: #333;
@@ -33,7 +35,13 @@
             transition: transform 0.1s;
         }
         #clickBtn:active { transform: scale(0.95); }
-        #shop { margin-top: 30px; display: flex; gap: 15px; }
+        #controls { margin-top: 15px; display: flex; gap: 10px; align-items: center; }
+        #controls button {
+            padding: 8px 15px; background: #0f3460; border: 1px solid #e94560;
+            border-radius: 5px; color: white; cursor: pointer;
+        }
+        #controls button:disabled { background: #333; border-color: #555; cursor: not-allowed; }
+        #shop { margin-top: 20px; display: flex; gap: 15px; }
         .upgrade {
             background: #0f3460; border: 1px solid #e94560; border-radius: 10px;
             padding: 15px; text-align: center; width: 150px;
@@ -46,13 +54,22 @@
     </style>
 </head>
 <body>
-    <div id="level">Уровень 1</div>
+    <div id="topRow">
+        <button id="prevBtn">←</button>
+        <div id="level">Уровень 1</div>
+        <div id="timer"></div>
+        <button id="nextBtn">→</button>
+    </div>
     <div id="enemyName">Слизь</div>
     <div id="hpBar"><div id="hpFill"></div></div>
     <div id="hpText">HP: 10 / 10</div>
     <div id="scoreText">Очки: 0</div>
 
     <button id="clickBtn">КЛИК</button>
+
+    <div id="controls">
+        <label><input type="checkbox" id="autoAdvance"> Автопереход</label>
+    </div>
 
     <div id="shop">
         <div class="upgrade">
@@ -73,12 +90,11 @@
     </div>
 
     <script>
-        // 1. VK init
         if (window.vkBridge) vkBridge.send('VKWebAppInit');
 
-        // 2. Состояние
         let state = {
             level: 1,
+            maxLevel: 1,
             enemyName: "Слизь",
             maxHp: 10,
             hp: 10,
@@ -88,20 +104,22 @@
             autoCost: 50,
             multiplier: 1,
             multCost: 500,
-            score: 0
+            score: 0,
+            autoAdvance: false
         };
 
         const saved = localStorage.getItem('clickerRPG');
-        if (saved) state = JSON.parse(saved);
+        if (saved) state = {...state, ...JSON.parse(saved)};
 
-        // 3. Враги
         const enemies = [
             "Слизь", "Крыса", "Гоблин", "Скелет", "Орк",
             "Тролль", "Дракон", "Демон", "Элементаль"
         ];
         const bosses = ["Король слизней", "Крысиный вождь", "Гоблин-шаман", "Костяной лорд"];
 
-        // 4. Загрузка врага по уровню
+        let bossTimer = null;
+        let bossTimeLeft = 0;
+
         function loadEnemy() {
             const level = state.level;
             const cycle = Math.floor((level - 1) / 10);
@@ -120,35 +138,52 @@
 
             if (posInCycle === 9) {
                 let hpBeforeBoss = baseHp;
-                for (let i = 0; i < 9; i++) {
-                    hpBeforeBoss *= (1 + growth);
-                }
+                for (let i = 0; i < 9; i++) hpBeforeBoss *= (1 + growth);
                 state.maxHp = Math.floor(hpBeforeBoss * 12);
                 state.enemyName = bosses[cycle % bosses.length] + " (БОСС)";
+                startBossTimer();
             } else {
                 let hp = baseHp;
-                for (let i = 0; i < posInCycle; i++) {
-                    hp *= (1 + growth);
-                }
+                for (let i = 0; i < posInCycle; i++) hp *= (1 + growth);
                 state.maxHp = Math.floor(hp);
                 state.enemyName = enemies[posInCycle] + (cycle > 0 ? ` (цикл ${cycle + 1})` : "");
+                stopBossTimer();
             }
 
-            if (!isFinite(state.maxHp) || state.maxHp <= 0) {
-                state.maxHp = 10;
-            }
-
+            if (!isFinite(state.maxHp) || state.maxHp <= 0) state.maxHp = 10;
             state.hp = state.maxHp;
+            updateUI();
         }
 
-        // 5. UI
+        function startBossTimer() {
+            stopBossTimer();
+            bossTimeLeft = 30;
+            document.getElementById('timer').textContent = `⏱ ${bossTimeLeft}с`;
+            bossTimer = setInterval(() => {
+                bossTimeLeft--;
+                document.getElementById('timer').textContent = `⏱ ${bossTimeLeft}с`;
+                if (bossTimeLeft <= 0) {
+                    stopBossTimer();
+                    // Возврат на предыдущий уровень
+                    state.level = Math.max(1, state.level - 1);
+                    loadEnemy();
+                    save();
+                }
+            }, 1000);
+        }
+
+        function stopBossTimer() {
+            if (bossTimer) clearInterval(bossTimer);
+            bossTimer = null;
+            document.getElementById('timer').textContent = '';
+        }
+
         function updateUI() {
             document.getElementById('level').textContent = `Уровень ${state.level}`;
             document.getElementById('enemyName').textContent = state.enemyName;
             document.getElementById('hpText').textContent = `HP: ${Math.max(0, Math.ceil(state.hp))} / ${state.maxHp}`;
             const pct = Math.max(0, state.hp / state.maxHp * 100);
             document.getElementById('hpFill').style.width = pct + '%';
-
             document.getElementById('scoreText').textContent = `Очки: ${Math.floor(state.score)}`;
 
             document.getElementById('clickPower').textContent = state.clickPower;
@@ -161,30 +196,41 @@
             document.getElementById('buyClick').disabled = state.score < state.clickCost;
             document.getElementById('buyAuto').disabled = state.score < state.autoCost;
             document.getElementById('buyMult').disabled = state.score < state.multCost;
+
+            document.getElementById('autoAdvance').checked = state.autoAdvance;
+            document.getElementById('prevBtn').disabled = state.level <= 1;
+            document.getElementById('nextBtn').disabled = state.level >= state.maxLevel;
         }
 
         function save() {
             localStorage.setItem('clickerRPG', JSON.stringify(state));
         }
 
-        // 6. Урон и победа
         function dealDamage(amount) {
             state.hp -= amount;
             if (state.hp <= 0) {
                 state.score += Math.floor(state.maxHp * 2);
-                state.level++;
-                loadEnemy();
+                stopBossTimer();
+                if (state.autoAdvance) {
+                    state.level++;
+                    if (state.level > state.maxLevel) state.maxLevel = state.level;
+                    loadEnemy();
+                } else {
+                    // Обычный переход: ждём кнопку "→"
+                    state.hp = 0;
+                }
+                updateUI();
+                save();
+            } else {
+                updateUI();
+                save();
             }
-            updateUI();
-            save();
         }
 
-        // 7. Клик
         document.getElementById('clickBtn').addEventListener('click', () => {
             dealDamage(state.clickPower * state.multiplier);
         });
 
-        // 8. Покупки
         document.getElementById('buyClick').addEventListener('click', () => {
             if (state.score >= state.clickCost) {
                 state.score -= state.clickCost;
@@ -210,11 +256,27 @@
             }
         });
 
-        // 9. Автоурон
-        setInterval(() => {
-            if (state.autoPower > 0) {
-                dealDamage(state.autoPower * state.multiplier);
+        document.getElementById('autoAdvance').addEventListener('change', (e) => {
+            state.autoAdvance = e.target.checked;
+            save();
+        });
+
+        document.getElementById('prevBtn').addEventListener('click', () => {
+            if (state.level > 1) {
+                state.level--;
+                loadEnemy(); save();
             }
+        });
+
+        document.getElementById('nextBtn').addEventListener('click', () => {
+            if (state.level < state.maxLevel) {
+                state.level++;
+                loadEnemy(); save();
+            }
+        });
+
+        setInterval(() => {
+            if (state.autoPower > 0) dealDamage(state.autoPower * state.multiplier);
         }, 1000);
 
         loadEnemy();
