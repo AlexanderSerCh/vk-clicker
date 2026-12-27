@@ -163,12 +163,13 @@
                 bossTimeLeft--;
                 document.getElementById('timer').textContent = `⏱ ${bossTimeLeft}с`;
                 if (bossTimeLeft <= 0) {
-                    stopBossTimer();
-                    // Возврат на предыдущий уровень
-                    state.level = Math.max(1, state.level - 1);
-                    loadEnemy();
-                    save();
-                }
+    stopBossTimer();
+    state.level = Math.max(1, state.level - 1);
+    state.autoAdvance = false; // отключаем автопереход
+    loadEnemy();
+    updateUI();
+    save();
+}
             }, 1000);
         }
 
