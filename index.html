@@ -46,20 +46,25 @@
     <button id="clickBtn">КЛИК</button>
 
     <script>
-        let score = 0;
-        const scoreEl = document.getElementById('score');
-        const btn = document.getElementById('clickBtn');
+    // 1. Сначала сообщаем VK, что приложение запустилось
+    if (window.vkBridge) {
+        vkBridge.send('VKWebAppInit');
+    }
 
-        // Загружаем сохранённый счёт
-        const saved = localStorage.getItem('clickerScore');
-        if (saved) score = parseInt(saved);
+    // 2. Только потом запускаем логику кликера
+    let score = 0;
+    const scoreEl = document.getElementById('score');
+    const btn = document.getElementById('clickBtn');
+
+    const saved = localStorage.getItem('clickerScore');
+    if (saved) score = parseInt(saved);
+    scoreEl.textContent = score;
+
+    btn.addEventListener('click', () => {
+        score++;
         scoreEl.textContent = score;
-
-        btn.addEventListener('click', () => {
-            score++;
-            scoreEl.textContent = score;
-            localStorage.setItem('clickerScore', score);
-        });
-    </script>
+        localStorage.setItem('clickerScore', score);
+    });
+</script>
 </body>
 </html>
