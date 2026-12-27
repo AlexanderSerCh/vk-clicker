@@ -121,39 +121,25 @@
         let bossTimeLeft = 0;
 
         function loadEnemy() {
-            const level = state.level;
-            const cycle = Math.floor((level - 1) / 10);
-            const posInCycle = (level - 1) % 10;
-            const growth = 0.1 * (cycle + 1);
+    const level = state.level;
+    const posInCycle = (level - 1) % 10;
+    const isBoss = posInCycle === 9;
 
-            let baseHp;
-            if (cycle === 0) {
-                baseHp = 10;
-            } else {
-                const prevCycle = cycle - 1;
-                const prevGrowth = 0.1 * (prevCycle + 1);
-                const prevBase = 10 * Math.pow(1 + prevGrowth, 9) * 12;
-                baseHp = prevBase / 10;
-            }
+    // Смягчённая формула: 10 * 1.15^level
+    let hp = 10 * Math.pow(1.15, level);
 
-            if (posInCycle === 9) {
-                let hpBeforeBoss = baseHp;
-                for (let i = 0; i < 9; i++) hpBeforeBoss *= (1 + growth);
-                state.maxHp = Math.floor(hpBeforeBoss * 12);
-                state.enemyName = bosses[cycle % bosses.length] + " (БОСС)";
-                startBossTimer();
-            } else {
-                let hp = baseHp;
-                for (let i = 0; i < posInCycle; i++) hp *= (1 + growth);
-                state.maxHp = Math.floor(hp);
-                state.enemyName = enemies[posInCycle] + (cycle > 0 ? ` (цикл ${cycle + 1})` : "");
-                stopBossTimer();
-            }
+    if (isBoss) {
+        hp *= 5; // множитель босса
+        state.enemyName = bosses[Math.floor((level - 1) / 10) % bosses.length] + " (БОСС)";
+        startBossTimer();
+    } else {
+        state.enemyName = enemies[posInCycle] + (level > 10 ? ` (ур. ${level})` : "");
+        stopBossTimer();
+    }
 
-            if (!isFinite(state.maxHp) || state.maxHp <= 0) state.maxHp = 10;
-            state.hp = state.maxHp;
-            updateUI();
-        }
+    state.maxHp = Math.floor(hp);
+    state.hp = state.maxHp;
+}
 
         function startBossTimer() {
             stopBossTimer();
