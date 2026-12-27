@@ -15,56 +15,119 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            height: 100vh;
+            min-height: 100vh;
             user-select: none;
         }
-        #score {
-            font-size: 48px;
-            font-weight: bold;
-            margin-bottom: 30px;
-            color: #e94560;
-        }
+        #score { font-size: 48px; font-weight: bold; margin-bottom: 20px; color: #e94560; }
         #clickBtn {
-            width: 200px;
-            height: 200px;
-            border-radius: 50%;
+            width: 180px; height: 180px; border-radius: 50%;
             background: radial-gradient(circle, #e94560, #b83b5e);
-            border: none;
-            font-size: 24px;
-            color: white;
-            cursor: pointer;
+            border: none; font-size: 22px; color: white; cursor: pointer;
             box-shadow: 0 0 30px rgba(233, 69, 96, 0.6);
             transition: transform 0.1s;
         }
-        #clickBtn:active {
-            transform: scale(0.95);
+        #clickBtn:active { transform: scale(0.95); }
+        #shop { margin-top: 30px; display: flex; gap: 15px; }
+        .upgrade {
+            background: #0f3460; border: 1px solid #e94560; border-radius: 10px;
+            padding: 15px; text-align: center; width: 150px;
         }
+        .upgrade button {
+            margin-top: 10px; padding: 8px 15px; background: #e94560;
+            border: none; border-radius: 5px; color: white; cursor: pointer;
+        }
+        .upgrade button:disabled { background: #555; cursor: not-allowed; }
     </style>
 </head>
 <body>
     <div id="score">0</div>
     <button id="clickBtn">КЛИК</button>
 
+    <div id="shop">
+        <div class="upgrade">
+            <div>Сила клика: <span id="clickPower">1</span></div>
+            <div>Цена: <span id="clickCost">10</span></div>
+            <button id="buyClick">Улучшить</button>
+        </div>
+        <div class="upgrade">
+            <div>Автоклик: <span id="autoPower">0</span>/сек</div>
+            <div>Цена: <span id="autoCost">50</span></div>
+            <button id="buyAuto">Купить</button>
+        </div>
+    </div>
+
     <script>
-    // 1. Сначала сообщаем VK, что приложение запустилось
-    if (window.vkBridge) {
-        vkBridge.send('VKWebAppInit');
-    }
+        // 1. Инициализация VK
+        if (window.vkBridge) vkBridge.send('VKWebAppInit');
 
-    // 2. Только потом запускаем логику кликера
-    let score = 0;
-    const scoreEl = document.getElementById('score');
-    const btn = document.getElementById('clickBtn');
+        // 2. Состояние игры
+        let state = {
+            score: 0,
+            clickPower: 1,
+            autoPower: 0,
+            clickCost: 10,
+            autoCost: 50
+        };
 
-    const saved = localStorage.getItem('clickerScore');
-    if (saved) score = parseInt(saved);
-    scoreEl.textContent = score;
+        // Загрузка из localStorage (позже заменим на VK Storage)
+        const saved = localStorage.getItem('clickerState');
+        if (saved) state = JSON.parse(saved);
 
-    btn.addEventListener('click', () => {
-        score++;
-        scoreEl.textContent = score;
-        localStorage.setItem('clickerScore', score);
-    });
-</script>
+        // 3. Обновление интерфейса
+        function updateUI() {
+            document.getElementById('score').textContent = Math.floor(state.score);
+            document.getElementById('clickPower').textContent = state.clickPower;
+            document.getElementById('clickCost').textContent = state.clickCost;
+            document.getElementById('autoPower').textContent = state.autoPower;
+            document.getElementById('autoCost').textContent = state.autoCost;
+
+            document.getElementById('buyClick').disabled = state.score < state.clickCost;
+            document.getElementById('buyAuto').disabled = state.score < state.autoCost;
+        }
+
+        // 4. Сохранение
+        function save() {
+            localStorage.setItem('clickerState', JSON.stringify(state));
+        }
+
+        // 5. Клик
+        document.getElementById('clickBtn').addEventListener('click', () => {
+            state.score += state.clickPower;
+            updateUI();
+            save();
+        });
+
+        // 6. Покупка улучшений
+        document.getElementById('buyClick').addEventListener('click', () => {
+            if (state.score >= state.clickCost) {
+                state.score -= state.clickCost;
+                state.clickPower += 1;
+                state.clickCost = Math.floor(state.clickCost * 1.5);
+                updateUI();
+                save();
+            }
+        });
+
+        document.getElementById('buyAuto').addEventListener('click', () => {
+            if (state.score >= state.autoCost) {
+                state.score -= state.autoCost;
+                state.autoPower += 1;
+                state.autoCost = Math.floor(state.autoCost * 1.7);
+                updateUI();
+                save();
+            }
+        });
+
+        // 7. Автоклик (пассивный доход)
+        setInterval(() => {
+            if (state.autoPower > 0) {
+                state.score += state.autoPower;
+                updateUI();
+                save();
+            }
+        }, 1000);
+
+        updateUI();
+    </script>
 </body>
 </html>
