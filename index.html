@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>VK Clicker RPG</title>
     <script src="https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js"></script>
     <style>
@@ -12,6 +12,8 @@
             color: white; display: flex; flex-direction: column;
             align-items: center; justify-content: center;
             min-height: 100vh; user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
         }
         #topRow { display: flex; align-items: center; gap: 20px; }
         #level { font-size: 20px; color: #aaa; }
@@ -28,21 +30,41 @@
         #hpText { font-size: 16px; margin-bottom: 10px; }
         #scoreText { font-size: 20px; margin-bottom: 5px; color: #f4d35e; }
         #relicText { font-size: 18px; margin-bottom: 15px; color: #b8c0ff; }
-        #clickBtn {
-            width: 180px; height: 180px; border-radius: 50%;
-            background: radial-gradient(circle, #e94560, #b83b5e);
-            border: none; font-size: 22px; color: white; cursor: pointer;
-            box-shadow: 0 0 30px rgba(233, 69, 60, 0.6);
-            transition: transform 0.1s;
+
+        #clickArea {
+            width: 100%;
+            max-width: 500px;
+            height: 260px;
+            background: rgba(233, 69, 96, 0.15);
+            border: 2px dashed #e94560;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: #e94560;
+            cursor: pointer;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            outline: none;
+            touch-action: none;
+            transition: background 0.1s;
+            margin-bottom: 15px;
         }
-        #clickBtn:active { transform: scale(0.95); }
-        #controls { margin-top: 15px; display: flex; gap: 10px; align-items: center; }
+        #clickArea:active {
+            background: rgba(233, 69, 96, 0.35);
+        }
+
+        #controls { margin-top: 10px; display: flex; gap: 10px; align-items: center; }
         #controls button {
             padding: 8px 15px; background: #0f3460; border: 1px solid #e94560;
             border-radius: 5px; color: white; cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+            outline: none;
         }
         #controls button:disabled { background: #333; border-color: #555; cursor: not-allowed; }
-        #shop { margin-top: 20px; display: flex; gap: 15px; }
+
+        #shop { margin-top: 15px; display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
         .upgrade {
             background: #0f3460; border: 1px solid #e94560; border-radius: 10px;
             padding: 15px; text-align: center; width: 150px;
@@ -50,14 +72,24 @@
         .upgrade button {
             margin-top: 10px; padding: 8px 15px; background: #e94560;
             border: none; border-radius: 5px; color: white; cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+            outline: none;
         }
         .upgrade button:disabled { background: #555; cursor: not-allowed; }
+
         #prestigeBtn {
-            margin-top: 20px; padding: 12px 25px; background: #7209b7;
+            margin-top: 15px; padding: 12px 25px; background: #7209b7;
             border: none; border-radius: 8px; color: white; font-size: 16px;
             cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+            outline: none;
         }
         #prestigeBtn:disabled { background: #444; cursor: not-allowed; }
+
+        button, .upgrade button, #prestigeBtn {
+            outline: none;
+            -webkit-tap-highlight-color: transparent;
+        }
     </style>
 </head>
 <body>
@@ -73,7 +105,7 @@
     <div id="scoreText">Очки: 0</div>
     <div id="relicText">Реликвии: 0 (бонус: +0%)</div>
 
-    <button id="clickBtn">КЛИК</button>
+    <div id="clickArea">Нажимай сюда</div>
 
     <div id="controls">
         <label><input type="checkbox" id="autoAdvance"> Автопереход</label>
@@ -282,12 +314,23 @@
             }
         }
 
-        // 10. Обработчики
-        document.getElementById('clickBtn').addEventListener('click', () => {
+        // 10. Клик по области (ПК)
+        const clickArea = document.getElementById('clickArea');
+        clickArea.addEventListener('click', () => {
             const bonus = 1 + state.relicBonus / 100;
             dealDamage(state.clickPower * state.multiplier * bonus);
         });
 
+        // 11. Мультитач (телефон)
+        clickArea.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const bonus = 1 + state.relicBonus / 100;
+            for (let i = 0; i < e.touches.length; i++) {
+                dealDamage(state.clickPower * state.multiplier * bonus);
+            }
+        }, { passive: false });
+
+        // 12. Кнопки магазина
         document.getElementById('buyClick').addEventListener('click', () => {
             if (state.score >= state.clickCost) {
                 state.score -= state.clickCost;
@@ -356,6 +399,7 @@
             save();
         });
 
+        // 13. Автоурон
         setInterval(() => {
             if (state.autoPower > 0) {
                 const bonus = 1 + state.relicBonus / 100;
@@ -363,7 +407,7 @@
             }
         }, 1000);
 
-        // 11. Запуск после загрузки из VK
+        // 14. Запуск
         loadFromVK().then(() => {
             loadEnemy();
             updateUI();
