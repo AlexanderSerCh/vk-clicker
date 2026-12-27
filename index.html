@@ -100,8 +100,10 @@
     <button id="prestigeBtn" disabled>Престиж (нужен 10 ур.)</button>
 
     <script>
+        // 1. VK init
         if (window.vkBridge) vkBridge.send('VKWebAppInit');
 
+        // 2. Состояние
         let state = {
             level: 1,
             maxLevel: 1,
@@ -120,9 +122,7 @@
             relicBonus: 0
         };
 
-        const saved = localStorage.getItem('clickerRPG');
-        if (saved) state = {...state, ...JSON.parse(saved)};
-
+        // 3. Враги
         const enemies = [
             "Слизь", "Крыса", "Гоблин", "Скелет", "Орк",
             "Тролль", "Дракон", "Демон", "Элементаль"
@@ -132,6 +132,53 @@
         let bossTimer = null;
         let bossTimeLeft = 0;
 
+        // 4. Загрузка из VK Storage
+        function loadFromVK() {
+            return new Promise((resolve) => {
+                if (!window.vkBridge) {
+                    const saved = localStorage.getItem('clickerRPG');
+                    if (saved) state = {...state, ...JSON.parse(saved)};
+                    resolve();
+                    return;
+                }
+
+                vkBridge.send('VKWebAppStorageGet', { keys: ['clickerRPG'] })
+                    .then((data) => {
+                        if (data.keys && data.keys[0] && data.keys[0].value) {
+                            try {
+                                const loaded = JSON.parse(data.keys[0].value);
+                                state = {...state, ...loaded};
+                            } catch (e) {
+                                console.log('Ошибка парсинга сохранения:', e);
+                            }
+                        }
+                        resolve();
+                    })
+                    .catch((error) => {
+                        console.log('Ошибка загрузки из VK Storage:', error);
+                        const saved = localStorage.getItem('clickerRPG');
+                        if (saved) state = {...state, ...JSON.parse(saved)};
+                        resolve();
+                    });
+            });
+        }
+
+        // 5. Сохранение
+        function save() {
+            const data = JSON.stringify(state);
+            localStorage.setItem('clickerRPG', data);
+
+            if (window.vkBridge) {
+                vkBridge.send('VKWebAppStorageSet', {
+                    key: 'clickerRPG',
+                    value: data
+                }).catch((error) => {
+                    console.log('Ошибка сохранения в VK Storage:', error);
+                });
+            }
+        }
+
+        // 6. Загрузка врага
         function loadEnemy() {
             const level = state.level;
             const posInCycle = (level - 1) % 10;
@@ -153,6 +200,7 @@
             updateUI();
         }
 
+        // 7. Таймер босса
         function startBossTimer() {
             stopBossTimer();
             bossTimeLeft = 30;
@@ -177,6 +225,7 @@
             document.getElementById('timer').textContent = '';
         }
 
+        // 8. UI
         function updateUI() {
             document.getElementById('level').textContent = `Уровень ${state.level}`;
             document.getElementById('enemyName').textContent = state.enemyName;
@@ -211,10 +260,7 @@
             }
         }
 
-        function save() {
-            localStorage.setItem('clickerRPG', JSON.stringify(state));
-        }
-
+        // 9. Урон
         function dealDamage(amount) {
             if (state.hp <= 0) return;
             state.hp -= amount;
@@ -226,7 +272,7 @@
                     if (state.level > state.maxLevel) state.maxLevel = state.level;
                     loadEnemy();
                 } else {
-                    loadEnemy(); // враг возрождается на этом же уровне
+                    loadEnemy();
                 }
                 updateUI();
                 save();
@@ -236,6 +282,7 @@
             }
         }
 
+        // 10. Обработчики
         document.getElementById('clickBtn').addEventListener('click', () => {
             const bonus = 1 + state.relicBonus / 100;
             dealDamage(state.clickPower * state.multiplier * bonus);
@@ -316,8 +363,11 @@
             }
         }, 1000);
 
-        loadEnemy();
-        updateUI();
+        // 11. Запуск после загрузки из VK
+        loadFromVK().then(() => {
+            loadEnemy();
+            updateUI();
+        });
     </script>
 </body>
 </html>
