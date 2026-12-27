@@ -3,27 +3,32 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VK Clicker</title>
+    <title>VK Clicker RPG</title>
     <script src="https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js"></script>
     <style>
         body {
-            margin: 0;
-            font-family: Arial, sans-serif;
+            margin: 0; font-family: Arial, sans-serif;
             background: linear-gradient(135deg, #1a1a2e, #16213e);
-            color: white;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            user-select: none;
+            color: white; display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            min-height: 100vh; user-select: none;
         }
-        #score { font-size: 48px; font-weight: bold; margin-bottom: 20px; color: #e94560; }
+        #level { font-size: 20px; color: #aaa; }
+        #enemyName { font-size: 28px; margin: 10px 0; }
+        #hpBar {
+            width: 300px; height: 20px; background: #333;
+            border-radius: 10px; overflow: hidden; margin-bottom: 20px;
+        }
+        #hpFill {
+            height: 100%; width: 100%; background: #e94560;
+            transition: width 0.2s;
+        }
+        #hpText { font-size: 16px; margin-bottom: 20px; }
         #clickBtn {
             width: 180px; height: 180px; border-radius: 50%;
             background: radial-gradient(circle, #e94560, #b83b5e);
             border: none; font-size: 22px; color: white; cursor: pointer;
-            box-shadow: 0 0 30px rgba(233, 69, 96, 0.6);
+            box-shadow: 0 0 30px rgba(233, 69, 60, 0.6);
             transition: transform 0.1s;
         }
         #clickBtn:active { transform: scale(0.95); }
@@ -40,93 +45,149 @@
     </style>
 </head>
 <body>
-    <div id="score">0</div>
+    <div id="level">Уровень 1</div>
+    <div id="enemyName">Слизь</div>
+    <div id="hpBar"><div id="hpFill"></div></div>
+    <div id="hpText">HP: 10 / 10</div>
+
     <button id="clickBtn">КЛИК</button>
 
     <div id="shop">
         <div class="upgrade">
-            <div>Сила клика: <span id="clickPower">1</span></div>
+            <div>Урон: <span id="clickPower">1</span></div>
             <div>Цена: <span id="clickCost">10</span></div>
             <button id="buyClick">Улучшить</button>
         </div>
         <div class="upgrade">
-            <div>Автоклик: <span id="autoPower">0</span>/сек</div>
+            <div>Автоурон: <span id="autoPower">0</span>/сек</div>
             <div>Цена: <span id="autoCost">50</span></div>
             <button id="buyAuto">Купить</button>
+        </div>
+        <div class="upgrade">
+            <div>Множитель: ×<span id="multiplier">1</span></div>
+            <div>Цена: <span id="multCost">500</span></div>
+            <button id="buyMult">Купить</button>
         </div>
     </div>
 
     <script>
-        // 1. Инициализация VK
+        // 1. VK init
         if (window.vkBridge) vkBridge.send('VKWebAppInit');
 
-        // 2. Состояние игры
+        // 2. Состояние
         let state = {
-            score: 0,
+            level: 1,
+            enemyName: "Слизь",
+            maxHp: 10,
+            hp: 10,
             clickPower: 1,
             autoPower: 0,
             clickCost: 10,
-            autoCost: 50
+            autoCost: 50,
+            multiplier: 1,
+            multCost: 500,
+            score: 0
         };
 
-        // Загрузка из localStorage (позже заменим на VK Storage)
-        const saved = localStorage.getItem('clickerState');
+        const saved = localStorage.getItem('clickerRPG');
         if (saved) state = JSON.parse(saved);
 
-        // 3. Обновление интерфейса
+        // 3. Враги (названия и HP по уровням)
+        const enemies = [
+            { name: "Слизь", hp: 10 },
+            { name: "Крыса", hp: 25 },
+            { name: "Гоблин", hp: 60 },
+            { name: "Скелет", hp: 150 },
+            { name: "Орк", hp: 350 },
+            { name: "Тролль", hp: 800 },
+            { name: "Дракон", hp: 2000 }
+        ];
+
+        // 4. Загрузка врага по уровню
+        function loadEnemy() {
+            const idx = (state.level - 1) % enemies.length;
+            const e = enemies[idx];
+            state.enemyName = e.name;
+            state.maxHp = e.hp;
+            state.hp = e.hp;
+        }
+
+        // 5. UI
         function updateUI() {
-            document.getElementById('score').textContent = Math.floor(state.score);
+            document.getElementById('level').textContent = `Уровень ${state.level}`;
+            document.getElementById('enemyName').textContent = state.enemyName;
+            document.getElementById('hpText').textContent = `HP: ${Math.max(0, Math.ceil(state.hp))} / ${state.maxHp}`;
+            const pct = Math.max(0, state.hp / state.maxHp * 100);
+            document.getElementById('hpFill').style.width = pct + '%';
+
             document.getElementById('clickPower').textContent = state.clickPower;
             document.getElementById('clickCost').textContent = state.clickCost;
             document.getElementById('autoPower').textContent = state.autoPower;
             document.getElementById('autoCost').textContent = state.autoCost;
+            document.getElementById('multiplier').textContent = state.multiplier;
+            document.getElementById('multCost').textContent = state.multCost;
 
             document.getElementById('buyClick').disabled = state.score < state.clickCost;
             document.getElementById('buyAuto').disabled = state.score < state.autoCost;
+            document.getElementById('buyMult').disabled = state.score < state.multCost;
         }
 
-        // 4. Сохранение
         function save() {
-            localStorage.setItem('clickerState', JSON.stringify(state));
+            localStorage.setItem('clickerRPG', JSON.stringify(state));
         }
 
-        // 5. Клик
-        document.getElementById('clickBtn').addEventListener('click', () => {
-            state.score += state.clickPower;
+        // 6. Урон и победа
+        function dealDamage(amount) {
+            state.hp -= amount;
+            if (state.hp <= 0) {
+                // Победа: награда и следующий уровень
+                state.score += state.maxHp * 2;
+                state.level++;
+                loadEnemy();
+            }
             updateUI();
             save();
+        }
+
+        // 7. Клик
+        document.getElementById('clickBtn').addEventListener('click', () => {
+            dealDamage(state.clickPower * state.multiplier);
         });
 
-        // 6. Покупка улучшений
+        // 8. Покупки
         document.getElementById('buyClick').addEventListener('click', () => {
             if (state.score >= state.clickCost) {
                 state.score -= state.clickCost;
                 state.clickPower += 1;
                 state.clickCost = Math.floor(state.clickCost * 1.5);
-                updateUI();
-                save();
+                updateUI(); save();
             }
         });
-
         document.getElementById('buyAuto').addEventListener('click', () => {
             if (state.score >= state.autoCost) {
                 state.score -= state.autoCost;
                 state.autoPower += 1;
                 state.autoCost = Math.floor(state.autoCost * 1.7);
-                updateUI();
-                save();
+                updateUI(); save();
+            }
+        });
+        document.getElementById('buyMult').addEventListener('click', () => {
+            if (state.score >= state.multCost) {
+                state.score -= state.multCost;
+                state.multiplier += 1;
+                state.multCost = Math.floor(state.multCost * 2.5);
+                updateUI(); save();
             }
         });
 
-        // 7. Автоклик (пассивный доход)
+        // 9. Автоурон
         setInterval(() => {
             if (state.autoPower > 0) {
-                state.score += state.autoPower;
-                updateUI();
-                save();
+                dealDamage(state.autoPower * state.multiplier);
             }
         }, 1000);
 
+        loadEnemy();
         updateUI();
     </script>
 </body>
