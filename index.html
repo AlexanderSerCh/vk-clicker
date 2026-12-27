@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VK Clicker</title>
+    <script src="https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            user-select: none;
+        }
+        #score {
+            font-size: 48px;
+            font-weight: bold;
+            margin-bottom: 30px;
+            color: #e94560;
+        }
+        #clickBtn {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #e94560, #b83b5e);
+            border: none;
+            font-size: 24px;
+            color: white;
+            cursor: pointer;
+            box-shadow: 0 0 30px rgba(233, 69, 96, 0.6);
+            transition: transform 0.1s;
+        }
+        #clickBtn:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+    <div id="score">0</div>
+    <button id="clickBtn">КЛИК</button>
+
+    <script>
+        let score = 0;
+        const scoreEl = document.getElementById('score');
+        const btn = document.getElementById('clickBtn');
+
+        // Загружаем сохранённый счёт
+        const saved = localStorage.getItem('clickerScore');
+        if (saved) score = parseInt(saved);
+        scoreEl.textContent = score;
+
+        btn.addEventListener('click', () => {
+            score++;
+            scoreEl.textContent = score;
+            localStorage.setItem('clickerScore', score);
+        });
+    </script>
+</body>
+</html>
