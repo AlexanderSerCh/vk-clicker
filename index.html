@@ -105,25 +105,18 @@ const bosses = ["Король слизней", "Крысиный вождь", "�
 
 function loadEnemy() {
     const level = state.level;
-    const cycle = Math.floor((level - 1) / 10); // 0, 1, 2...
-    const posInCycle = (level - 1) % 10; // 0..9
-
-    // Шаг роста: 10%, 20%, 30%...
+    const cycle = Math.floor((level - 1) / 10);
+    const posInCycle = (level - 1) % 10;
     const growth = 0.1 * (cycle + 1);
 
-    // База для первого уровня цикла
     let baseHp;
-    if (cycle === 0) {
-        baseHp = 10;
+    if (cycle === 0 || !state.lastBossHp || state.lastBossHp <= 0) {
+        baseHp = 10; // Защита: если lastBossHp ещё не было, начинаем с 10
     } else {
-        // После босса: HP = HP босса / 10
-        // HP босса предыдущего цикла: base * (1+growth)^9 * 12
-        // Но проще хранить в state (см. ниже)
         baseHp = state.lastBossHp / 10;
     }
 
     if (posInCycle === 9) {
-        // Это босс
         let hpBeforeBoss = baseHp;
         for (let i = 0; i < 9; i++) {
             hpBeforeBoss *= (1 + growth);
@@ -140,9 +133,13 @@ function loadEnemy() {
         state.enemyName = enemies[posInCycle] + (cycle > 0 ? ` (цикл ${cycle + 1})` : "");
     }
 
+    // Защита от NaN
+    if (!isFinite(state.maxHp) || state.maxHp <= 0) {
+        state.maxHp = 10;
+    }
+
     state.hp = state.maxHp;
 }
-
         // 5. UI
         function updateUI() {
             document.getElementById('level').textContent = `Уровень ${state.level}`;
