@@ -84,6 +84,7 @@
         .skill { background: #0f3460; border: 1px solid #e94560; border-radius: 8px; padding: 10px; margin-bottom: 10px; text-align: center; }
         .skill button { margin-top: 6px; padding: 8px 14px; background: #e94560; border: none; border-radius: 5px; color: white; cursor: pointer; }
         .skill button:disabled { background: #555; cursor: not-allowed; }
+        .skill .row { display: flex; gap: 8px; justify-content: center; }
         .cooldown { margin-top: 5px; font-size: 14px; color: #f4d35e; }
 
         @media (max-width: 768px) {
@@ -181,23 +182,35 @@
             <button class="close" data-close="modalSkills">×</button>
             <h2>Навыки</h2>
             <div class="skill" id="skill1">
-                <div><b>Ярость</b> — ×2 урона на 10 сек</div>
-                <button class="skill-btn" data-skill="1">Активировать</button>
+                <div><b>Ярость</b> (ур. <span id="lvl1">1</span>) — ×2 урона на 10+ сек</div>
+                <div class="row">
+                    <button class="skill-btn" data-skill="1">Активировать</button>
+                    <button class="skill-up-btn" data-skill="1">Улучшить (<span id="cost1">100</span>)</button>
+                </div>
                 <div class="cooldown" id="cd1"></div>
             </div>
             <div class="skill" id="skill2">
-                <div><b>Автоклик</b> — +1 клик/сек на 30 сек</div>
-                <button class="skill-btn" data-skill="2">Активировать</button>
+                <div><b>Автоклик</b> (ур. <span id="lvl2">1</span>) — +1 клик/сек на 30 сек</div>
+                <div class="row">
+                    <button class="skill-btn" data-skill="2">Активировать</button>
+                    <button class="skill-up-btn" data-skill="2">Улучшить (<span id="cost2">150</span>)</button>
+                </div>
                 <div class="cooldown" id="cd2"></div>
             </div>
             <div class="skill" id="skill3">
-                <div><b>Золотая жила</b> — +золото за клик на 30 сек</div>
-                <button class="skill-btn" data-skill="3">Активировать</button>
+                <div><b>Золотая жила</b> (ур. <span id="lvl3">1</span>) — +золото за клик на 30 сек</div>
+                <div class="row">
+                    <button class="skill-btn" data-skill="3">Активировать</button>
+                    <button class="skill-up-btn" data-skill="3">Улучшить (<span id="cost3">200</span>)</button>
+                </div>
                 <div class="cooldown" id="cd3"></div>
             </div>
             <div class="skill" id="skill4">
-                <div><b>Заморозка</b> — таймер босса стоит 5 сек</div>
-                <button class="skill-btn" data-skill="4">Активировать</button>
+                <div><b>Заморозка</b> (ур. <span id="lvl4">1</span>) — таймер босса стоит 5+ сек</div>
+                <div class="row">
+                    <button class="skill-btn" data-skill="4">Активировать</button>
+                    <button class="skill-up-btn" data-skill="4">Улучшить (<span id="cost4">250</span>)</button>
+                </div>
                 <div class="cooldown" id="cd4"></div>
             </div>
         </div>
@@ -233,7 +246,9 @@
             relics: 0,
             relicBonus: 0,
             skillCooldowns: [0, 0, 0, 0],
-            activeSkills: { rage: 0, autoclick: 0, gold: 0, freeze: 0 }
+            activeSkills: { rage: 0, autoclick: 0, gold: 0, freeze: 0 },
+            skillLevels: [1, 1, 1, 1],
+            skillCosts: [100, 150, 200, 250]
         };
 
         const enemies = [
@@ -390,9 +405,16 @@
             updateSkillsUI();
         }
 
-        function dealDamage(amount) {
+        function dealDamage(amount, isClick = false) {
             if (state.hp <= 0) return;
             state.hp -= amount;
+
+            // Золотая жила: только за ручной клик или автоклик
+            if (isClick && state.activeSkills.gold > Date.now()) {
+                const goldBonus = Math.floor(amount * 0.5 * state.skillLevels[2]);
+                state.score += goldBonus;
+            }
+
             if (state.hp <= 0) {
                 state.score += Math.floor(state.maxHp * 2);
                 stopBossTimer();
@@ -469,8 +491,10 @@
         function activateSkill(id) {
             if (state.skillCooldowns[id - 1] > Date.now()) return;
             const now = Date.now();
+            const lvl = state.skillLevels[id - 1];
+
             if (id === 1) {
-                state.activeSkills.rage = now + 10000;
+                state.activeSkills.rage = now + (10000 + (lvl - 1) * 2000);
                 state.skillCooldowns[0] = now + 120000;
             } else if (id === 2) {
                 state.activeSkills.autoclick = now + 30000;
@@ -479,10 +503,20 @@
                 state.activeSkills.gold = now + 30000;
                 state.skillCooldowns[2] = now + 120000;
             } else if (id === 4) {
-                state.activeSkills.freeze = now + 5000;
+                state.activeSkills.freeze = now + (5000 + (lvl - 1) * 2000);
                 state.skillCooldowns[3] = now + 120000;
             }
             updateSkillsUI();
+            save();
+        }
+
+        function upgradeSkill(id) {
+            const cost = state.skillCosts[id - 1];
+            if (state.score < cost) return;
+            state.score -= cost;
+            state.skillLevels[id - 1] += 1;
+            state.skillCosts[id - 1] = Math.floor(cost * 1.8);
+            updateUI();
             save();
         }
 
@@ -492,7 +526,12 @@
                 const cd = state.skillCooldowns[i];
                 const btn = document.querySelector(`.skill-btn[data-skill="${i + 1}"]`);
                 const cdEl = document.getElementById(`cd${i + 1}`);
-                if (!btn || !cdEl) continue;
+                const lvlEl = document.getElementById(`lvl${i + 1}`);
+                const upBtn = document.querySelector(`.skill-up-btn[data-skill="${i + 1}"]`);
+                const costEl = document.getElementById(`cost${i + 1}`);
+
+                if (lvlEl) lvlEl.textContent = state.skillLevels[i];
+                if (costEl) costEl.textContent = state.skillCosts[i];
 
                 if (cd > now) {
                     const left = Math.ceil((cd - now) / 1000);
@@ -501,6 +540,10 @@
                 } else {
                     btn.disabled = false;
                     cdEl.textContent = '';
+                }
+
+                if (upBtn) {
+                    upBtn.disabled = state.score < state.skillCosts[i];
                 }
             }
         }
@@ -515,14 +558,9 @@
 
         document.getElementById('clickArea').addEventListener('click', (e) => {
             const dmg = getClickDamage();
-            dealDamage(dmg);
+            dealDamage(dmg, true);
             spawnDamageNumber(e.clientX, e.clientY, dmg);
             flashClickArea();
-
-            if (state.activeSkills.gold > Date.now()) {
-                state.score += Math.floor(state.maxHp * 0.5);
-                updateUI();
-            }
         });
 
         document.getElementById('clickArea').addEventListener('touchstart', (e) => {
@@ -530,14 +568,9 @@
             const dmg = getClickDamage();
             for (let i = 0; i < e.touches.length; i++) {
                 const touch = e.touches[i];
-                dealDamage(dmg);
+                dealDamage(dmg, true);
                 spawnDamageNumber(touch.clientX, touch.clientY, dmg);
-
-                if (state.activeSkills.gold > Date.now()) {
-                    state.score += Math.floor(state.maxHp * 0.5);
-                }
             }
-            if (state.activeSkills.gold > Date.now()) updateUI();
             flashClickArea();
         }, { passive: false });
 
@@ -566,6 +599,12 @@
                 activateSkill(id);
             });
         });
+        document.querySelectorAll('.skill-up-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = parseInt(btn.dataset.skill);
+                upgradeSkill(id);
+            });
+        });
 
         document.querySelectorAll('#bottomMenu button').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -588,10 +627,13 @@
         setInterval(() => {
             if (state.autoPower > 0) {
                 const bonus = 1 + state.relicBonus / 100;
-                dealDamage(state.autoPower * state.multiplier * bonus);
+                dealDamage(state.autoPower * state.multiplier * bonus, false);
             }
             if (state.activeSkills.autoclick > Date.now()) {
-                dealDamage(getClickDamage());
+                const lvl = state.skillLevels[1];
+                for (let i = 0; i < lvl; i++) {
+                    dealDamage(getClickDamage(), true);
+                }
             }
             updateSkillsUI();
         }, 1000);
