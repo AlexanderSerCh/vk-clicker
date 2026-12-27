@@ -86,7 +86,6 @@
             autoCost: 50,
             multiplier: 1,
             multCost: 500,
-            lastBossHp: 0,
             score: 0
         };
 
@@ -109,21 +108,27 @@ function loadEnemy() {
     const posInCycle = (level - 1) % 10;
     const growth = 0.1 * (cycle + 1);
 
+    // База для первого уровня цикла
     let baseHp;
-    if (cycle === 0 || !state.lastBossHp || state.lastBossHp <= 0) {
-        baseHp = 10; // Защита: если lastBossHp ещё не было, начинаем с 10
+    if (cycle === 0) {
+        baseHp = 10;
     } else {
-        baseHp = state.lastBossHp / 10;
+        // HP босса предыдущего цикла = base * (1+growthPrev)^9 * 12
+        const prevCycle = cycle - 1;
+        const prevGrowth = 0.1 * (prevCycle + 1);
+        const prevBase = 10 * Math.pow(1 + prevGrowth, 9) * 12;
+        baseHp = prevBase / 10;
     }
 
+    // Позиция внутри цикла: 0..8 — обычные, 9 — босс
     if (posInCycle === 9) {
+        // Босс: HP = HP предыдущего уровня * 12
         let hpBeforeBoss = baseHp;
         for (let i = 0; i < 9; i++) {
             hpBeforeBoss *= (1 + growth);
         }
         state.maxHp = Math.floor(hpBeforeBoss * 12);
         state.enemyName = bosses[cycle % bosses.length] + " (БОСС)";
-        state.lastBossHp = state.maxHp;
     } else {
         let hp = baseHp;
         for (let i = 0; i < posInCycle; i++) {
