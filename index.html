@@ -207,25 +207,25 @@
         }
 
         function dealDamage(amount) {
-            state.hp -= amount;
-            if (state.hp <= 0) {
-                state.score += Math.floor(state.maxHp * 2);
-                stopBossTimer();
-                if (state.autoAdvance) {
-                    state.level++;
-                    if (state.level > state.maxLevel) state.maxLevel = state.level;
-                    loadEnemy();
-                } else {
-                    // Обычный переход: ждём кнопку "→"
-                    state.hp = 0;
-                }
-                updateUI();
-                save();
-            } else {
-                updateUI();
-                save();
-            }
+    if (state.hp <= 0) return; // <-- защита от повторного начисления очков
+    state.hp -= amount;
+    if (state.hp <= 0) {
+        state.score += Math.floor(state.maxHp * 2);
+        stopBossTimer();
+        if (state.autoAdvance) {
+            state.level++;
+            if (state.level > state.maxLevel) state.maxLevel = state.level;
+            loadEnemy();
+        } else {
+            state.hp = 0;
         }
+        updateUI();
+        save();
+    } else {
+        updateUI();
+        save();
+    }
+}
 
         document.getElementById('clickBtn').addEventListener('click', () => {
             dealDamage(state.clickPower * state.multiplier);
